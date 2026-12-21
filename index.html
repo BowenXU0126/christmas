@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>圣诞小木屋 · 7人协作规划</title>
   <style>
     :root {
@@ -29,15 +29,29 @@
       line-height: 1.5;
       padding-bottom: 64px;
     }
+    body.locked { overflow: hidden; }
 
-    /* 顶部右上角悬浮身份胶囊 */
-    .identity-wrapper {
+    /* 离线提示条 */
+    .offline-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 150;
+      background: #b82925;
+      color: #fff;
+      text-align: center;
+      font-size: 13px;
+      padding: 6px 12px;
+      transform: translateY(-100%);
+      transition: transform 0.2s ease;
+    }
+    .offline-bar.show { transform: translateY(0); }
+
+    /* 右上角身份胶囊 */
+    .identity-pill {
       position: fixed;
       top: 14px;
       right: 14px;
       z-index: 100;
-    }
-    .identity-pill {
       display: flex;
       align-items: center;
       gap: 7px;
@@ -55,119 +69,72 @@
       transition: transform 0.15s ease;
     }
     .identity-pill:active { transform: scale(0.96); }
-    .sync-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #f59e0b;
-      flex-shrink: 0;
-    }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; flex-shrink: 0; }
     .sync-dot.online { background: #34d399; box-shadow: 0 0 6px #34d399; }
     .sync-dot.offline { background: #ef4444; }
     .mini-avatar {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: #fff;
       background: rgba(255, 255, 255, 0.22);
+      flex-shrink: 0;
+      vertical-align: middle;
     }
+    .mini-avatar.lg { width: 44px; height: 44px; font-size: 20px; }
 
-    /* 身份下拉菜单 */
-    .identity-popover {
-      position: absolute;
-      top: 44px;
-      right: 0;
-      width: 268px;
-      background: #fff;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
-      padding: 14px;
+    /* 身份选择全屏层 */
+    .gate {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: linear-gradient(180deg, rgba(12, 23, 36, 0.92), rgba(30, 50, 71, 0.94));
       display: none;
-      animation: fadeDown 0.16s ease;
-    }
-    .identity-popover.open { display: block; }
-    @keyframes fadeDown {
-      from { opacity: 0; transform: translateY(-6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .popover-header {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
-      font-size: 13px;
+      justify-content: center;
+      padding: 20px;
     }
-    .popover-title { font-weight: 600; color: var(--text); }
-    .popover-manage {
+    .gate.open { display: flex; }
+    .gate-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 22px 18px 18px;
+      text-align: center;
+      animation: pop 0.18s ease;
+    }
+    @keyframes pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    .gate-title { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .gate-sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .gate-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .gate-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 4px;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      background: #faf9f7;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .gate-btn.selected { border-color: var(--green); background: var(--green-light); }
+    .gate-btn:active { transform: scale(0.96); }
+    .gate-close {
+      margin-top: 14px;
       background: none;
       border: none;
       color: var(--muted);
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .popover-manage.active { color: var(--red); font-weight: 600; }
-    .member-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 12px;
-    }
-    .member-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px 5px 6px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #faf9f7;
-      font-size: 13px;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .member-chip.selected {
-      background: var(--green);
-      color: #fff;
-      border-color: var(--green);
-    }
-    .member-del {
-      display: none;
-      margin-left: 2px;
-      color: var(--red);
-      font-weight: 700;
       font-size: 14px;
-      line-height: 1;
-    }
-    .member-chip.selected .member-del { color: #fca5a5; }
-    .managing .member-del { display: inline; }
-    .add-member-row {
-      display: flex;
-      gap: 6px;
-      border-top: 1px solid var(--border);
-      padding-top: 10px;
-    }
-    .add-member-row input {
-      flex: 1;
-      min-width: 0;
-      padding: 7px 10px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 13px;
-      outline: none;
-    }
-    .add-member-row button {
-      padding: 7px 12px;
-      border-radius: 10px;
-      border: none;
-      background: var(--green);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 500;
       cursor: pointer;
     }
 
@@ -179,18 +146,8 @@
       overflow: hidden;
       color: #fff;
     }
-    .hero-inner {
-      max-width: 560px;
-      margin: 0 auto;
-      position: relative;
-      z-index: 2;
-    }
-    .hero h1 {
-      font-size: 32px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      margin-bottom: 14px;
-    }
+    .hero-inner { max-width: 560px; margin: 0 auto; position: relative; z-index: 2; }
+    .hero h1 { font-size: 32px; font-weight: 700; letter-spacing: 1px; margin-bottom: 14px; }
     .countdown-pill {
       display: inline-flex;
       align-items: center;
@@ -203,19 +160,8 @@
       color: #eef2f6;
       margin-bottom: 12px;
     }
-    .countdown-num {
-      color: #fbbf24;
-      font-weight: 700;
-      font-size: 16px;
-    }
-    .cabin-svg {
-      display: block;
-      width: 100%;
-      max-width: 560px;
-      margin: 0 auto;
-      position: relative;
-      z-index: 2;
-    }
+    .countdown-num { color: #fbbf24; font-weight: 700; font-size: 16px; }
+    .cabin-svg { display: block; width: 100%; max-width: 560px; margin: 0 auto; position: relative; z-index: 2; }
     .snow {
       position: absolute;
       inset: 0;
@@ -245,13 +191,7 @@
       -webkit-backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
     }
-    .tabs-inner {
-      max-width: 560px;
-      margin: 0 auto;
-      display: flex;
-      justify-content: space-around;
-      padding: 0 8px;
-    }
+    .tabs-inner { max-width: 560px; margin: 0 auto; display: flex; justify-content: space-around; padding: 0 8px; }
     .tab-btn {
       flex: 1;
       background: none;
@@ -262,72 +202,25 @@
       color: var(--muted);
       cursor: pointer;
       position: relative;
-      transition: color 0.15s;
     }
-    .tab-btn.active {
-      color: var(--text);
-      font-weight: 700;
-    }
+    .tab-btn.active { color: var(--text); font-weight: 700; }
     .tab-btn.active::after {
       content: "";
       position: absolute;
-      left: 18%;
-      right: 18%;
-      bottom: 0;
+      left: 18%; right: 18%; bottom: 0;
       height: 3px;
       border-radius: 3px 3px 0 0;
       background: var(--red);
     }
 
     /* 主容器 */
-    .container {
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 20px 16px;
-    }
+    .container { max-width: 560px; margin: 0 auto; padding: 20px 16px; }
     .section-panel { display: none; }
     .section-panel.active { display: block; }
-    .section-head { margin-bottom: 16px; }
+    .section-head { margin-bottom: 14px; }
     .section-head h2 { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
     .section-head p { font-size: 13px; color: var(--muted); }
 
-    /* 表单卡片 */
-    .form-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-    }
-    .field { margin-bottom: 12px; }
-    .field label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 5px;
-      font-weight: 500;
-    }
-    .field input, .field select {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: #faf9f7;
-      font-size: 14px;
-      color: var(--text);
-      outline: none;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .field input:focus, .field select:focus {
-      border-color: var(--green);
-      background: #fff;
-    }
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
     .btn-primary {
       width: 100%;
       padding: 12px;
@@ -342,6 +235,76 @@
     }
     .btn-primary:hover { background: var(--red-hover); }
     .btn-primary:active { transform: scale(0.99); }
+    .add-btn { margin-bottom: 16px; }
+
+    /* 表单字段（弹窗内） */
+    .field { margin-bottom: 14px; }
+    .field > .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+    .req { color: var(--red); }
+    .field input[type="text"], .field input[type="number"], .field select, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #faf9f7;
+      font-size: 16px; /* 16px 防止 iOS 聚焦时自动放大 */
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+      resize: vertical;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--green); background: #fff; }
+    .pick-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pick { cursor: pointer; }
+    .field .pick input { display: none; }
+    .pick span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px 5px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #faf9f7;
+      font-size: 13px;
+      user-select: none;
+    }
+    .pick input:checked + span { background: var(--green); border-color: var(--green); color: #fff; }
+
+    /* 弹窗（手机上为底部抽屉） */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 250;
+      background: rgba(10, 16, 24, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-mask.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 20px 20px 0 0;
+      padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+      animation: slideUp 0.2s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @media (min-width: 600px) {
+      .modal-mask { align-items: center; }
+      .modal { border-radius: 20px; }
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-head span { font-size: 18px; font-weight: 700; }
+    .modal-x { background: none; border: none; font-size: 26px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
 
     /* 通用列表卡片 */
     .item-list { display: flex; flex-direction: column; gap: 10px; }
@@ -352,41 +315,34 @@
       padding: 14px;
       box-shadow: var(--shadow);
     }
-    .item-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .item-title { font-size: 15px; font-weight: 600; }
-    .item-note { font-size: 13px; color: var(--muted); margin-top: 4px; }
-    .item-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .item-title { font-size: 15px; font-weight: 600; word-break: break-word; }
+    .item-note { font-size: 13px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+    .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
     .tag {
       display: inline-flex;
       align-items: center;
+      gap: 4px;
       padding: 2px 8px;
       border-radius: 6px;
       background: #f0efe9;
       color: #4b524d;
       font-size: 12px;
+      white-space: nowrap;
     }
+    .tag .mini-avatar { width: 16px; height: 16px; font-size: 9px; }
     .tag.green { background: var(--green-light); color: var(--green); font-weight: 500; }
+    .tag.muted { background: #fff7ed; color: #b45309; }
     .actions-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px dashed var(--border);
     }
+    .spacer { flex: 1; }
     .chip-btn {
       display: inline-flex;
       align-items: center;
@@ -399,36 +355,19 @@
       color: var(--text);
       cursor: pointer;
     }
-    .chip-btn.active {
-      background: #fef2f2;
-      border-color: #fecaca;
-      color: var(--red);
-      font-weight: 600;
-    }
-    .chip-btn.ready {
-      background: var(--green-light);
-      border-color: #b7d7c5;
-      color: var(--green);
-      font-weight: 600;
-    }
-    .del-btn {
-      margin-left: auto;
-      background: none;
-      border: none;
-      color: #a3a8a5;
-      font-size: 12px;
-      cursor: pointer;
-      padding: 4px 6px;
-    }
+    .chip-btn.active { background: #fef2f2; border-color: #fecaca; color: var(--red); font-weight: 600; }
+    .chip-btn.ready { background: var(--green-light); border-color: #b7d7c5; color: var(--green); font-weight: 600; }
+    .chip-btn.claim { background: #fff7ed; border-color: #fed7aa; color: #b45309; font-weight: 600; }
+    .del-btn { background: none; border: none; color: #a3a8a5; font-size: 12px; cursor: pointer; padding: 4px 6px; }
     .del-btn:hover { color: var(--red); }
+    .link-btn { background: none; border: none; color: var(--green); font-size: 12px; cursor: pointer; padding: 0; }
+    .link-btn.muted { color: #a3a8a5; }
+    .link-btn.claim { color: #b45309; font-weight: 600; }
+    .empty-hint { font-size: 13px; color: #9ca3af; padding: 6px 0; }
+    .sub-title { font-size: 13px; font-weight: 600; color: var(--muted); margin: 4px 0 8px; display: flex; justify-content: space-between; align-items: center; }
 
-    /* 菜单 2x2 森林绿日期卡片 */
-    .days-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 14px;
-    }
+    /* 菜单日期卡片 */
+    .days-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
     .day-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -438,56 +377,28 @@
       display: flex;
       flex-direction: column;
     }
-    .day-head {
-      background: var(--green);
-      color: #fff;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .day-head { background: var(--green); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
     .day-num { font-size: 26px; font-weight: 700; line-height: 1; }
     .day-sub { font-size: 12px; opacity: 0.92; line-height: 1.35; }
     .day-body { padding: 12px; flex: 1; }
-    .empty-hint { font-size: 13px; color: #9ca3af; padding: 6px 0; }
-    .dish-mini {
-      padding: 8px 0;
-      border-bottom: 1px dashed var(--border);
-    }
+    .dish-mini { padding: 8px 0; border-bottom: 1px dashed var(--border); }
     .dish-mini:last-child { border-bottom: none; padding-bottom: 0; }
     .dish-mini-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
-    .dish-mini-name { font-size: 14px; font-weight: 600; }
-    .dish-mini-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .dish-mini-ops { display: flex; gap: 8px; margin-top: 5px; }
-    .link-btn {
-      background: none;
-      border: none;
-      color: var(--green);
-      font-size: 11px;
-      cursor: pointer;
-      padding: 0;
-    }
+    .dish-mini-name { font-size: 14px; font-weight: 600; word-break: break-word; }
+    .dish-mini-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+    .dish-mini-ops { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 5px; }
 
-    /* 采购统计与勾选 */
-    .stats-bar {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .stat-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      text-align: center;
-    }
+    /* 采购 */
+    .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; text-align: center; }
     .stat-label { font-size: 11px; color: var(--muted); }
     .stat-val { font-size: 17px; font-weight: 700; margin-top: 2px; color: var(--text); }
-    .filter-pills { display: flex; gap: 8px; margin-bottom: 12px; }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .group-head { font-size: 13px; font-weight: 700; color: var(--green); margin: 12px 0 2px; display: flex; gap: 6px; align-items: baseline; }
+    .group-head span { font-size: 12px; font-weight: 500; color: var(--muted); }
     .shop-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
       background: var(--card);
       border: 1px solid var(--border);
@@ -496,54 +407,37 @@
     }
     .shop-row.bought { opacity: 0.6; }
     .shop-row.bought .shop-name { text-decoration: line-through; }
-    .shop-check {
-      width: 20px;
-      height: 20px;
-      accent-color: var(--green);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
+    .shop-check { width: 22px; height: 22px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; margin-top: 1px; }
     .shop-info { flex: 1; min-width: 0; }
-    .shop-name { font-size: 14px; font-weight: 600; }
-    .shop-sub { font-size: 12px; color: var(--muted); }
+    .shop-name { font-size: 14px; font-weight: 600; word-break: break-word; }
+    .shop-sub { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+    .shop-sub .mini-avatar { width: 16px; height: 16px; font-size: 9px; }
+    .shop-ops { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
     .shop-price { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; }
 
-    /* 分账多选与结清卡片 */
-    .split-checks {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 4px;
-    }
-    .split-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #faf9f7;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .settle-card {
-      background: var(--green-light);
-      border: 1px solid #c3dfd0;
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 16px;
-    }
-    .settle-title { font-size: 14px; font-weight: 700; color: var(--green); margin-bottom: 8px; }
-    .settle-line {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      padding: 5px 0;
-      border-bottom: 1px dashed #b9d7c6;
-    }
+    /* 分账 */
+    .settle-card { background: var(--green-light); border: 1px solid #c3dfd0; border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+    .settle-title { font-size: 14px; font-weight: 700; color: var(--green); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .settle-line { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px dashed #b9d7c6; }
     .settle-line:last-child { border-bottom: none; }
+    .person-table { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 6px 14px; margin-bottom: 16px; }
+    .person-row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+      font-size: 13px;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .person-row:last-child { border-bottom: none; }
+    .person-row.head { font-size: 11px; color: var(--muted); padding: 6px 0; }
+    .person-row > :not(:first-child) { text-align: right; }
+    .person-name { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .pos { color: var(--green); font-weight: 700; }
+    .neg { color: var(--red); font-weight: 700; }
 
-    /* 轻提示 Toast */
+    /* Toast */
     .toast {
       position: fixed;
       bottom: 24px;
@@ -557,7 +451,8 @@
       opacity: 0;
       pointer-events: none;
       transition: all 0.2s ease;
-      z-index: 200;
+      z-index: 400;
+      white-space: nowrap;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -568,23 +463,22 @@
 </head>
 <body>
 
-  <!-- 右上角悬浮身份与成员菜单 -->
-  <div class="identity-wrapper" id="identityWrapper">
-    <button class="identity-pill" id="identityBtn" type="button">
-      <span class="sync-dot" id="syncDot" title="同步状态"></span>
-      <span class="mini-avatar" id="myAvatar">?</span>
-      <span id="myNameLabel">选择身份</span>
-    </button>
-    <div class="identity-popover" id="identityPopover">
-      <div class="popover-header">
-        <span class="popover-title" id="memberCountTitle">同行成员 (0/7人)</span>
-        <button class="popover-manage" id="manageMembersBtn" type="button">管理</button>
-      </div>
-      <div class="member-chips" id="memberChips"></div>
-      <form class="add-member-row" id="addMemberForm">
-        <input type="text" id="newMemberInput" placeholder="输入名字加入..." maxlength="12" />
-        <button type="submit">加入</button>
-      </form>
+  <div class="offline-bar" id="offlineBar">⚠️ 网络断开，改动会在恢复连接后自动同步</div>
+
+  <!-- 右上角身份胶囊 -->
+  <button class="identity-pill" id="identityBtn" type="button">
+    <span class="sync-dot" id="syncDot" title="同步状态"></span>
+    <span class="mini-avatar" id="myAvatar">?</span>
+    <span id="myNameLabel">选择身份</span>
+  </button>
+
+  <!-- 身份选择 -->
+  <div class="gate" id="gate">
+    <div class="gate-card">
+      <div class="gate-title">🎄 你是谁？</div>
+      <div class="gate-sub">选一下身份，之后添加、认领、记账都会记在你名下</div>
+      <div class="gate-grid" id="gateGrid"></div>
+      <button class="gate-close" id="gateClose" type="button">取消</button>
     </div>
   </div>
 
@@ -596,49 +490,38 @@
       <div class="countdown-pill" id="countdownPill">还有 <span class="countdown-num" id="countdownDays">-</span> 天出发</div>
     </div>
     <svg class="cabin-svg" viewBox="0 0 560 195" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <!-- 远山 -->
       <path d="M0 165 L105 92 L215 155 L345 78 L475 148 L560 105 L560 195 L0 195 Z" fill="#2c445c" opacity="0.65"/>
-      <!-- 雪地 -->
       <ellipse cx="280" cy="195" rx="340" ry="38" fill="#eef2f5"/>
-      <!-- 左侧松树 -->
       <polygon points="48,162 72,118 96,162" fill="#1e4633"/>
       <polygon points="54,136 72,102 90,136" fill="#265941"/>
       <rect x="69" y="162" width="6" height="12" fill="#4a3525"/>
       <polygon points="104,166 122,134 140,166" fill="#193b2b"/>
       <rect x="119" y="166" width="5" height="9" fill="#4a3525"/>
-      <!-- 烟囱与炊烟 -->
       <path d="M432 45 C420 30, 448 20, 436 6" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
       <rect x="418" y="54" width="26" height="46" rx="2" fill="#6b3e2e"/>
       <rect x="414" y="50" width="34" height="7" rx="2" fill="#e2e8f0"/>
-      <!-- 木屋主体 -->
       <rect x="218" y="102" width="232" height="76" rx="3" fill="#5c3824"/>
       <line x1="218" y1="120" x2="450" y2="120" stroke="#472a1a" stroke-width="2"/>
       <line x1="218" y1="138" x2="450" y2="138" stroke="#472a1a" stroke-width="2"/>
       <line x1="218" y1="156" x2="450" y2="156" stroke="#472a1a" stroke-width="2"/>
-      <!-- 屋顶与积雪 -->
       <polygon points="196,106 334,34 472,106" fill="#3e2417"/>
       <path d="M192 106 L334 30 L476 106 L456 106 L334 44 L212 106 Z" fill="#ffffff"/>
-      <!-- 阁楼小窗 -->
       <rect x="321" y="64" width="26" height="20" rx="3" fill="#fbbf24"/>
       <rect x="321" y="64" width="26" height="20" rx="3" stroke="#3e2417" stroke-width="3"/>
-      <!-- 屋檐彩灯 -->
       <circle cx="222" cy="108" r="3.5" fill="#ef4444"/>
       <circle cx="258" cy="108" r="3.5" fill="#fbbf24"/>
       <circle cx="294" cy="108" r="3.5" fill="#34d399"/>
       <circle cx="374" cy="108" r="3.5" fill="#ef4444"/>
       <circle cx="410" cy="108" r="3.5" fill="#fbbf24"/>
       <circle cx="446" cy="108" r="3.5" fill="#34d399"/>
-      <!-- 暖光窗户 -->
       <rect x="236" y="122" width="44" height="34" rx="3" fill="#fde047"/>
       <rect x="236" y="122" width="44" height="34" rx="3" stroke="#3e2417" stroke-width="3"/>
       <line x1="258" y1="122" x2="258" y2="156" stroke="#3e2417" stroke-width="2.5"/>
       <line x1="236" y1="139" x2="280" y2="139" stroke="#3e2417" stroke-width="2.5"/>
-
       <rect x="388" y="122" width="44" height="34" rx="3" fill="#fde047"/>
       <rect x="388" y="122" width="44" height="34" rx="3" stroke="#3e2417" stroke-width="3"/>
       <line x1="410" y1="122" x2="410" y2="156" stroke="#3e2417" stroke-width="2.5"/>
       <line x1="388" y1="139" x2="432" y2="139" stroke="#3e2417" stroke-width="2.5"/>
-      <!-- 木门与圣诞花环 -->
       <rect x="312" y="118" width="44" height="60" rx="3" fill="#3e2417"/>
       <circle cx="334" cy="142" r="10" stroke="#22864b" stroke-width="5" fill="none"/>
       <circle cx="334" cy="133" r="2.5" fill="#ef4444"/>
@@ -662,19 +545,9 @@
     <section class="section-panel active" id="tab-activities">
       <div class="section-head">
         <h2>活动</h2>
-        <p>想到什么好玩的随时丢进来，不设时间表，大家点赞投票。</p>
+        <p>想到什么好玩的随时丢进来，不设时间表。</p>
       </div>
-      <form class="form-card" id="activityForm">
-        <div class="field">
-          <label>想玩什么</label>
-          <input type="text" id="actTitle" placeholder="比如：听歌词比赛、海龟汤、桌游" required />
-        </div>
-        <div class="field">
-          <label>补充 / 需要准备的道具（选填）</label>
-          <input type="text" id="actNote" placeholder="比如：需要蓝牙音箱、扑克牌" />
-        </div>
-        <button class="btn-primary" type="submit">添加点子</button>
-      </form>
+      <button class="btn-primary add-btn" data-add="activities" type="button">+ 添加点子</button>
       <div class="item-list" id="activityList"></div>
     </section>
 
@@ -682,50 +555,13 @@
     <section class="section-panel" id="tab-menu">
       <div class="section-head">
         <h2>菜单</h2>
-        <p>每天每顿吃什么、谁掌勺。点“加到采购”把食材扔进清单。</p>
+        <p>每天每顿吃什么、谁掌勺。点“+ 采购”把食材扔进清单。</p>
       </div>
-      <form class="form-card" id="dishForm">
-        <div class="field">
-          <label>菜</label>
-          <input type="text" id="dishName" placeholder="比如：圣诞烤鸡、慢炖牛小排" required />
-        </div>
-        <div class="row-2">
-          <div class="field">
-            <label>哪天</label>
-            <select id="dishDay">
-              <option value="tbd">待定</option>
-              <option value="24">12月24日 · 平安夜</option>
-              <option value="25">12月25日 · 圣诞节</option>
-              <option value="26">12月26日 · 节礼日</option>
-              <option value="27">12月27日 · 返程</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>哪顿</label>
-            <select id="dishMeal">
-              <option value="晚餐">晚餐</option>
-              <option value="午餐">午餐</option>
-              <option value="早餐">早餐</option>
-              <option value="宵夜/零食">宵夜/零食</option>
-            </select>
-          </div>
-        </div>
-        <div class="field">
-          <label>主厨</label>
-          <input type="text" id="dishChef" placeholder="名字（选填）" />
-        </div>
-        <div class="field">
-          <label>备注</label>
-          <input type="text" id="dishNote" placeholder="食材、做法" />
-        </div>
-        <button class="btn-primary" type="submit">添加</button>
-      </form>
-
-      <div id="tbdDishesWrap" style="margin-bottom: 16px; display: none;">
-        <div style="font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px;">待定灵感菜</div>
+      <button class="btn-primary add-btn" data-add="dishes" type="button">+ 添加菜</button>
+      <div id="tbdDishesWrap" style="display: none;">
+        <div class="sub-title">待定灵感菜</div>
         <div class="item-list" id="tbdDishesList"></div>
       </div>
-
       <div class="days-grid" id="daysGrid"></div>
     </section>
 
@@ -735,23 +571,7 @@
         <h2>酒水</h2>
         <p>热红酒、特调鸡尾酒或无酒精热饮，想到就加。</p>
       </div>
-      <form class="form-card" id="drinkForm">
-        <div class="row-2">
-          <div class="field">
-            <label>酒水 / 特调</label>
-            <input type="text" id="drinkName" placeholder="比如：圣诞热红酒" required />
-          </div>
-          <div class="field">
-            <label>负责人</label>
-            <input type="text" id="drinkOwner" placeholder="名字（选填）" />
-          </div>
-        </div>
-        <div class="field">
-          <label>配方 / 备注</label>
-          <input type="text" id="drinkNote" placeholder="比如：干红 + 肉桂棒 + 橙子 + 丁香" />
-        </div>
-        <button class="btn-primary" type="submit">添加酒水</button>
-      </form>
+      <button class="btn-primary add-btn" data-add="drinks" type="button">+ 添加酒水</button>
       <div class="item-list" id="drinkList"></div>
     </section>
 
@@ -759,7 +579,7 @@
     <section class="section-panel" id="tab-shopping">
       <div class="section-head">
         <h2>采购</h2>
-        <p>食材、酒水、日用品统一汇总，买完直接打钩。</p>
+        <p>食材、酒水、日用品统一汇总，认领后买完直接打钩。</p>
       </div>
       <div class="stats-bar">
         <div class="stat-box">
@@ -771,45 +591,20 @@
           <div class="stat-val" id="shopTotal">$0</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label" id="shopPerLabel">人均 (7人)</div>
+          <div class="stat-label" id="shopPerLabel">人均</div>
           <div class="stat-val" id="shopPer">$0</div>
         </div>
       </div>
-      <form class="form-card" id="shopForm">
-        <div class="row-2">
-          <div class="field">
-            <label>物品名称</label>
-            <input type="text" id="shopName" placeholder="比如：红酒 3 瓶" required />
-          </div>
-          <div class="field">
-            <label>分类</label>
-            <select id="shopCat">
-              <option value="食材">食材</option>
-              <option value="酒水">酒水</option>
-              <option value="零食">零食</option>
-              <option value="道具/日用">道具/日用</option>
-            </select>
-          </div>
-        </div>
-        <div class="row-2">
-          <div class="field">
-            <label>预估金额（选填）</label>
-            <input type="number" id="shopPrice" step="0.01" min="0" placeholder="0" />
-          </div>
-          <div class="field">
-            <label>采购人</label>
-            <input type="text" id="shopOwner" placeholder="名字（选填）" />
-          </div>
-        </div>
-        <button class="btn-primary" type="submit">加入清单</button>
-      </form>
-
+      <button class="btn-primary add-btn" data-add="shopping" type="button">+ 加入清单</button>
       <div class="filter-pills">
         <button class="chip-btn active" data-shop-filter="all" type="button">全部</button>
         <button class="chip-btn" data-shop-filter="todo" type="button">待买</button>
-        <button class="chip-btn" data-shop-filter="done" type="button">已买</button>
+        <button class="chip-btn" data-shop-filter="unclaimed" type="button">待认领</button>
+        <button class="chip-btn" data-shop-filter="mine" type="button">我负责的</button>
+        <span class="spacer"></span>
+        <button class="link-btn" id="copyShopBtn" type="button">📋 复制待买</button>
       </div>
-      <div class="item-list" id="shopList"></div>
+      <div id="shopList"></div>
     </section>
 
     <!-- 5. 分账 -->
@@ -824,40 +619,40 @@
           <div class="stat-val" id="splitTotal">$0</div>
         </div>
         <div class="stat-box">
-          <div class="stat-label" id="splitPerLabel">人均 (7人)</div>
+          <div class="stat-label" id="splitPerLabel">人均</div>
           <div class="stat-val" id="splitPer">$0</div>
         </div>
       </div>
 
       <div class="settle-card" id="settleCard" style="display: none;">
-        <div class="settle-title">结清方案</div>
+        <div class="settle-title">
+          <span>结清方案</span>
+          <button class="link-btn" id="copySettleBtn" type="button">📋 复制发群</button>
+        </div>
         <div id="settleList"></div>
       </div>
 
-      <form class="form-card" id="expenseForm">
-        <div class="row-2">
-          <div class="field">
-            <label>消费项目</label>
-            <input type="text" id="expTitle" placeholder="比如：Costco 采购" required />
-          </div>
-          <div class="field">
-            <label>金额</label>
-            <input type="number" id="expAmount" step="0.01" min="0.01" placeholder="0.00" required />
-          </div>
-        </div>
-        <div class="field">
-          <label>付款人</label>
-          <input type="text" id="expPayer" placeholder="谁付的钱" required />
-        </div>
-        <div class="field">
-          <label>参与分摊（不选则默认全员平摊）</label>
-          <div class="split-checks" id="splitMemberChecks"></div>
-        </div>
-        <button class="btn-primary" type="submit">记一笔</button>
-      </form>
+      <div id="personWrap" style="display: none;">
+        <div class="sub-title">每人明细</div>
+        <div class="person-table" id="personTable"></div>
+      </div>
+
+      <button class="btn-primary add-btn" data-add="expenses" type="button">+ 记一笔</button>
       <div class="item-list" id="expenseList"></div>
     </section>
   </main>
+
+  <!-- 添加 / 编辑弹窗 -->
+  <div class="modal-mask" id="modalMask">
+    <form class="modal" id="modalForm" novalidate>
+      <div class="modal-head">
+        <span id="modalTitle">编辑</span>
+        <button type="button" class="modal-x" id="modalClose" aria-label="关闭">×</button>
+      </div>
+      <div id="modalBody"></div>
+      <button class="btn-primary" type="submit">保存</button>
+    </form>
+  </div>
 
   <div class="toast" id="toast"></div>
 
@@ -866,31 +661,89 @@
     import { getDatabase, ref, onValue, set, remove, update } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
     const DATABASE_URL = "https://christmas-48cab-default-rtdb.firebaseio.com/";
-    const app = initializeApp({ databaseURL: DATABASE_URL });
-    const db = getDatabase(app);
+    const db = getDatabase(initializeApp({ databaseURL: DATABASE_URL }));
 
-    const MAX_MEMBERS = 7;
+    // ===== 固定配置 =====
+    const MEMBERS = ["xbw", "pyl", "drk", "chris", "qj", "wzy", "vvn"];
     const COLORS = ["#1e4633", "#b82925", "#8c5a3c", "#355c7d", "#6c5b7b", "#2f6f6d", "#a66321"];
     const DAYS_META = [
-      { id: "24", num: "24", sub: "12月 · 周四<br>平安夜" },
-      { id: "25", num: "25", sub: "12月 · 周五<br>圣诞节" },
-      { id: "26", num: "26", sub: "12月 · 周六<br>节礼日" },
-      { id: "27", num: "27", sub: "12月 · 周日<br>返程" }
+      { id: "24", week: "周四", name: "平安夜" },
+      { id: "25", week: "周五", name: "圣诞节" },
+      { id: "26", week: "周六", name: "节礼日" },
+      { id: "27", week: "周日", name: "返程" }
     ];
+    const MEALS = ["早餐", "午餐", "晚餐", "宵夜/零食"];
+    const CATS = ["食材", "酒水", "零食", "道具/日用"];
+    const DAY_OPTIONS = [["tbd", "待定"], ...DAYS_META.map((d) => [d.id, `12月${d.id}日 · ${d.name}`])];
 
-    let state = { members: {}, activities: {}, dishes: {}, drinks: {}, shopping: {}, expenses: {} };
+    // 每类数据的表单定义（添加和编辑共用）
+    const SCHEMAS = {
+      activities: {
+        label: "活动",
+        fields: [
+          { key: "title", label: "想玩什么", type: "text", required: true, placeholder: "比如：听歌词比赛、海龟汤、桌游" },
+          { key: "note", label: "补充 / 需要准备的道具", type: "textarea", placeholder: "比如：蓝牙音箱、扑克牌" }
+        ]
+      },
+      dishes: {
+        label: "菜",
+        fields: [
+          { key: "name", label: "菜", type: "text", required: true, placeholder: "比如：圣诞烤鸡、慢炖牛小排" },
+          { key: "day", label: "哪天", type: "select", options: DAY_OPTIONS, def: "tbd" },
+          { key: "meal", label: "哪顿", type: "select", options: MEALS.map((m) => [m, m]), def: "晚餐" },
+          { key: "chef", label: "主厨", type: "member", def: "" },
+          { key: "note", label: "食材 / 做法", type: "textarea", placeholder: "比如：整鸡、迷迭香、土豆胡萝卜" }
+        ]
+      },
+      drinks: {
+        label: "酒水",
+        extra: { ready: false },
+        fields: [
+          { key: "name", label: "酒水 / 特调", type: "text", required: true, placeholder: "比如：圣诞热红酒" },
+          { key: "owner", label: "负责人", type: "member", def: "" },
+          { key: "note", label: "配方 / 备注", type: "textarea", placeholder: "比如：干红 + 肉桂棒 + 橙子 + 丁香" }
+        ]
+      },
+      shopping: {
+        label: "采购项",
+        extra: { bought: false },
+        fields: [
+          { key: "name", label: "物品名称", type: "text", required: true, placeholder: "比如：红酒 3 瓶" },
+          { key: "cat", label: "分类", type: "select", options: CATS.map((c) => [c, c]), def: "食材" },
+          { key: "price", label: "预估金额（选填）", type: "number", placeholder: "0" },
+          { key: "owner", label: "谁去买", type: "member", def: "" }
+        ]
+      },
+      expenses: {
+        label: "账目",
+        fields: [
+          { key: "title", label: "消费项目", type: "text", required: true, placeholder: "比如：Costco 采购" },
+          { key: "amount", label: "金额", type: "number", required: true, placeholder: "0.00" },
+          { key: "payer", label: "付款人", type: "member", required: true, def: () => myName },
+          { key: "participants", label: "参与分摊", type: "members", required: true, def: () => [...MEMBERS] }
+        ]
+      }
+    };
+
+    let state = { activities: {}, dishes: {}, drinks: {}, shopping: {}, expenses: {} };
     let myName = localStorage.getItem("cabin_my_name") || "";
-    let managingMembers = false;
+    if (!MEMBERS.includes(myName)) myName = "";
     let shopFilter = "all";
+    let modalCtx = null;
 
+    // ===== 工具函数 =====
     const $ = (id) => document.getElementById(id);
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    const colorFor = (name = "") => {
-      let h = 0;
-      for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % COLORS.length;
-      return COLORS[Math.abs(h) % COLORS.length];
-    };
+    const colorFor = (name) => COLORS[MEMBERS.indexOf(name)] || "#9ca3af";
+    const avatar = (name, size = "") => name
+      ? `<span class="mini-avatar ${size}" style="background:${colorFor(name)}">${esc(name.slice(0, 1).toUpperCase())}</span>`
+      : "";
+    const money = (n, d = 2) => `$${(Number(n) || 0).toFixed(d)}`;
+    const byNewest = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+    const ownerTag = (name, empty = "待认领") => name
+      ? `<span class="tag green">${avatar(name)}${esc(name)}</span>`
+      : `<span class="tag muted">${empty}</span>`;
 
     function showToast(msg) {
       const t = $("toast");
@@ -900,331 +753,284 @@
       showToast._timer = setTimeout(() => t.classList.remove("show"), 2000);
     }
 
-    // 倒计时
-    (function updateCountdown() {
-      const target = new Date("2026-12-24T00:00:00");
-      const now = new Date();
-      const diff = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
-      if (diff > 0) {
-        $("countdownDays").textContent = diff;
-      } else if (diff >= -3) {
-        $("countdownPill").textContent = "🎄 正在圣诞小木屋";
-      } else {
-        $("countdownPill").textContent = "❄️ 2026 圣诞小木屋回忆";
+    async function copyText(text, okMsg = "已复制") {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(okMsg);
+      } catch {
+        window.prompt("复制下面的内容：", text);
       }
-    })();
-
-    // 连接状态监听
-    onValue(ref(db, ".info/connected"), (snap) => {
-      const dot = $("syncDot");
-      if (snap.val() === true) {
-        dot.className = "sync-dot online";
-        dot.title = "实时同步中";
-      } else {
-        dot.className = "sync-dot offline";
-        dot.title = "连接中...";
-      }
-    });
-
-    // 实时数据监听
-    onValue(ref(db, "cabin"), (snap) => {
-      const val = snap.val();
-      if (!val || !val.initialized) {
-        // 首次打开自动写入极简示例
-        set(ref(db, "cabin"), {
-          initialized: true,
-          activities: {
-            a1: { id: "a1", title: "听歌词猜歌名比赛", note: "需要蓝牙音箱", votes: {} }
-          },
-          dishes: {
-            d1: { id: "d1", name: "圣诞烤鸡", day: "24", meal: "晚餐", chef: "", note: "整鸡、迷迭香、土豆胡萝卜" }
-          },
-          drinks: {
-            dr1: { id: "dr1", name: "圣诞热红酒", owner: "", note: "干红 + 橙子 + 肉桂棒", ready: false, votes: {} }
-          },
-          shopping: {
-            s1: { id: "s1", name: "干红葡萄酒 2 瓶", cat: "酒水", price: 30, owner: "", bought: false }
-          }
-        });
-        return;
-      }
-      state = {
-        members: val.members || {},
-        activities: val.activities || {},
-        dishes: val.dishes || {},
-        drinks: val.drinks || {},
-        shopping: val.shopping || {},
-        expenses: val.expenses || {}
-      };
-      renderAll();
-    });
-
-    // 同步当前身份到表单默认值
-    function syncIdentityUI() {
-      $("myNameLabel").textContent = myName || "选择身份";
-      $("myAvatar").textContent = myName ? myName.slice(0, 1) : "?";
-      $("myAvatar").style.background = myName ? colorFor(myName) : "rgba(255,255,255,0.22)";
-      ["dishChef", "drinkOwner", "shopOwner", "expPayer"].forEach((id) => {
-        const el = $(id);
-        if (el && !el.value) el.value = myName;
-      });
     }
 
-    function setMyIdentity(name) {
-      myName = name;
-      localStorage.setItem("cabin_my_name", name);
-      ["dishChef", "drinkOwner", "shopOwner", "expPayer"].forEach((id) => {
-        const el = $(id);
-        if (el) el.value = name;
-      });
-      syncIdentityUI();
-      renderMembers();
-      showToast(`已切换身份：${name}`);
+    // ===== 数据库操作（带失败提示） =====
+    async function dbRun(fn, okMsg) {
+      try {
+        await fn();
+        if (okMsg) showToast(okMsg);
+        return true;
+      } catch (err) {
+        console.error(err);
+        showToast("保存失败：" + (err.code || err.message || "请检查网络"));
+        return false;
+      }
+    }
+    const dbSet = (path, val, msg) => dbRun(() => set(ref(db, path), val), msg);
+    const dbPatch = (path, val, msg) => dbRun(() => update(ref(db, path), val), msg);
+    const dbDel = (path, msg) => dbRun(() => remove(ref(db, path)), msg);
+
+    function confirmDel(type, id, name) {
+      if (confirm(`确定删除「${name}」吗？`)) {
+        dbDel(`cabin/${type}/${id}`);
+        showToast("已删除");
+      }
     }
 
-    // 右上角菜单交互
-    $("identityBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      $("identityPopover").classList.toggle("open");
-    });
-    document.addEventListener("click", (e) => {
-      if (!$("identityWrapper").contains(e.target)) {
-        $("identityPopover").classList.remove("open");
-      }
-    });
-    $("manageMembersBtn").addEventListener("click", () => {
-      managingMembers = !managingMembers;
-      $("manageMembersBtn").textContent = managingMembers ? "完成" : "管理";
-      $("manageMembersBtn").classList.toggle("active", managingMembers);
-      $("memberChips").classList.toggle("managing", managingMembers);
-    });
-    $("addMemberForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = $("newMemberInput");
-      const name = input.value.trim();
-      if (!name) return;
-      const list = Object.values(state.members);
-      if (list.some((m) => m.name === name)) {
-        setMyIdentity(name);
-        input.value = "";
-        return;
-      }
-      if (list.length >= MAX_MEMBERS) {
-        showToast(`最多 ${MAX_MEMBERS} 位成员`);
-        return;
-      }
-      const id = uid();
-      await set(ref(db, `cabin/members/${id}`), { id, name });
-      input.value = "";
-      setMyIdentity(name);
-    });
+    function claim(type, id, key) {
+      if (!requireIdentity()) return;
+      dbPatch(`cabin/${type}/${id}`, { [key]: myName });
+      showToast("已认领 ✋");
+    }
 
-    // Tab 切换
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".section-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        $(`tab-${btn.dataset.tab}`).classList.add("active");
-      });
-    });
-
-    // 快捷加入采购
-    async function quickAddToShopping(name, cat = "食材") {
+    function quickAddToShopping(name, cat = "食材") {
+      if (!requireIdentity()) return;
+      const exists = Object.values(state.shopping).some((s) => s.name === name && !s.bought);
+      if (exists && !confirm(`采购清单里已经有「${name}」了，还要再加一条吗？`)) return;
       const id = uid();
-      await set(ref(db, `cabin/shopping/${id}`), {
-        id, name, cat, price: 0, owner: myName || "", bought: false
-      });
+      dbSet(`cabin/shopping/${id}`, { id, createdAt: Date.now(), by: myName, name, cat, price: 0, owner: "", bought: false });
       showToast(`已加入采购：${name}`);
     }
 
-    // 1. 活动提交
-    $("activityForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const title = $("actTitle").value.trim();
-      if (!title) return;
-      const id = uid();
-      await set(ref(db, `cabin/activities/${id}`), {
-        id,
-        title,
-        note: $("actNote").value.trim(),
-        by: myName || "",
-        votes: myName ? { [myName]: true } : {}
+    // 给卡片里的 data-xxx 按钮绑定事件
+    function bind(el, handlers) {
+      Object.entries(handlers).forEach(([key, fn]) => {
+        el.querySelectorAll(`[data-${key}]`).forEach((btn) =>
+          btn.addEventListener("click", (ev) => { ev.stopPropagation(); fn(ev); })
+        );
       });
-      e.target.reset();
-      showToast("已添加活动点子");
-    });
-
-    // 2. 菜单提交
-    $("dishForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = $("dishName").value.trim();
-      if (!name) return;
-      const id = uid();
-      await set(ref(db, `cabin/dishes/${id}`), {
-        id,
-        name,
-        day: $("dishDay").value,
-        meal: $("dishMeal").value,
-        chef: $("dishChef").value.trim(),
-        note: $("dishNote").value.trim()
-      });
-      $("dishName").value = "";
-      $("dishNote").value = "";
-      showToast("已添加到菜单");
-    });
-
-    // 3. 酒水提交
-    $("drinkForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = $("drinkName").value.trim();
-      if (!name) return;
-      const id = uid();
-      await set(ref(db, `cabin/drinks/${id}`), {
-        id,
-        name,
-        owner: $("drinkOwner").value.trim(),
-        note: $("drinkNote").value.trim(),
-        ready: false,
-        votes: myName ? { [myName]: true } : {}
-      });
-      $("drinkName").value = "";
-      $("drinkNote").value = "";
-      showToast("已添加酒水");
-    });
-
-    // 4. 采购提交 & 筛选
-    $("shopForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = $("shopName").value.trim();
-      if (!name) return;
-      const id = uid();
-      await set(ref(db, `cabin/shopping/${id}`), {
-        id,
-        name,
-        cat: $("shopCat").value,
-        price: parseFloat($("shopPrice").value) || 0,
-        owner: $("shopOwner").value.trim(),
-        bought: false
-      });
-      $("shopName").value = "";
-      $("shopPrice").value = "";
-      showToast("已加入采购清单");
-    });
-
-    document.querySelectorAll("[data-shop-filter]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-shop-filter]").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        shopFilter = btn.dataset.shopFilter;
-        renderShopping();
-      });
-    });
-
-    // 5. 分账提交
-    $("expenseForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const title = $("expTitle").value.trim();
-      const amount = parseFloat($("expAmount").value);
-      const payer = $("expPayer").value.trim();
-      if (!title || !amount || !payer) return;
-      const checked = Array.from(document.querySelectorAll("#splitMemberChecks input:checked")).map((i) => i.value);
-      const allMembers = Object.values(state.members).map((m) => m.name);
-      const participants = checked.length > 0 ? checked : (allMembers.length > 0 ? allMembers : [payer]);
-      const id = uid();
-      await set(ref(db, `cabin/expenses/${id}`), { id, title, amount, payer, participants });
-      $("expTitle").value = "";
-      $("expAmount").value = "";
-      showToast("已记账");
-    });
-
-    // 渲染成员
-    function renderMembers() {
-      const members = Object.values(state.members);
-      $("memberCountTitle").textContent = `同行成员 (${members.length}/${MAX_MEMBERS}人)`;
-      const wrap = $("memberChips");
-      wrap.innerHTML = "";
-      if (members.length === 0) {
-        wrap.innerHTML = `<div style="font-size:12px;color:#9ca3af;">还没有成员，在下方输入名字加入</div>`;
-      } else {
-        members.forEach((m) => {
-          const el = document.createElement("div");
-          el.className = "member-chip" + (m.name === myName ? " selected" : "");
-          el.innerHTML = `
-            <span class="mini-avatar" style="background:${colorFor(m.name)}">${esc(m.name.slice(0, 1))}</span>
-            <span>${esc(m.name)}</span>
-            <span class="member-del" title="移除">×</span>
-          `;
-          el.addEventListener("click", (e) => {
-            if (e.target.classList.contains("member-del")) {
-              remove(ref(db, `cabin/members/${m.id}`));
-              if (myName === m.name) { myName = ""; localStorage.removeItem("cabin_my_name"); syncIdentityUI(); }
-            } else {
-              setMyIdentity(m.name);
-              $("identityPopover").classList.remove("open");
-            }
-          });
-          wrap.appendChild(el);
-        });
-      }
-
-      // 同步分账多选框
-      const checksWrap = $("splitMemberChecks");
-      checksWrap.innerHTML = "";
-      if (members.length === 0) {
-        checksWrap.innerHTML = `<span style="font-size:12px;color:#9ca3af;">点右上角加入成员后可勾选分摊人</span>`;
-      } else {
-        members.forEach((m) => {
-          const lbl = document.createElement("label");
-          lbl.className = "split-label";
-          lbl.innerHTML = `<input type="checkbox" value="${esc(m.name)}" checked /> ${esc(m.name)}`;
-          checksWrap.appendChild(lbl);
-        });
-      }
     }
 
-    // 渲染活动
+    // ===== 倒计时 =====
+    (function updateCountdown() {
+      const target = new Date("2026-12-24T00:00:00");
+      const diff = Math.ceil((target - new Date()) / (1000 * 60 * 60 * 24));
+      if (diff > 0) $("countdownDays").textContent = diff;
+      else if (diff >= -3) $("countdownPill").textContent = "🎄 正在圣诞小木屋";
+      else $("countdownPill").textContent = "❄️ 2026 圣诞小木屋回忆";
+    })();
+
+    // ===== 连接状态 =====
+    let offlineTimer;
+    onValue(ref(db, ".info/connected"), (snap) => {
+      const online = snap.val() === true;
+      $("syncDot").className = "sync-dot " + (online ? "online" : "offline");
+      $("syncDot").title = online ? "实时同步中" : "连接中...";
+      clearTimeout(offlineTimer);
+      if (online) $("offlineBar").classList.remove("show");
+      else offlineTimer = setTimeout(() => $("offlineBar").classList.add("show"), 3000);
+    });
+
+    // ===== 实时数据 =====
+    onValue(ref(db, "cabin"), (snap) => {
+      const v = snap.val() || {};
+      state = {
+        activities: v.activities || {},
+        dishes: v.dishes || {},
+        drinks: v.drinks || {},
+        shopping: v.shopping || {},
+        expenses: v.expenses || {}
+      };
+      renderAll();
+    }, (err) => showToast("读取数据失败：" + err.message));
+
+    // ===== 身份选择 =====
+    function syncIdentityUI() {
+      $("myNameLabel").textContent = myName || "选择身份";
+      $("myAvatar").textContent = myName ? myName.slice(0, 1).toUpperCase() : "?";
+      $("myAvatar").style.background = myName ? colorFor(myName) : "";
+    }
+
+    function openGate() {
+      $("gateGrid").innerHTML = MEMBERS.map((n) => `
+        <button type="button" class="gate-btn ${n === myName ? "selected" : ""}" data-name="${n}">
+          ${avatar(n, "lg")}<span>${n}</span>
+        </button>`).join("");
+      $("gateClose").style.display = myName ? "" : "none";
+      $("gate").classList.add("open");
+      document.body.classList.add("locked");
+    }
+    function closeGate() {
+      $("gate").classList.remove("open");
+      document.body.classList.remove("locked");
+    }
+    function requireIdentity() {
+      if (myName) return true;
+      openGate();
+      return false;
+    }
+
+    $("gateGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-name]");
+      if (!btn) return;
+      myName = btn.dataset.name;
+      localStorage.setItem("cabin_my_name", myName);
+      closeGate();
+      syncIdentityUI();
+      renderAll();
+      showToast(`你好，${myName} 👋`);
+    });
+    $("gateClose").addEventListener("click", closeGate);
+    $("identityBtn").addEventListener("click", openGate);
+
+    // ===== Tab 切换（记住上次停留的 Tab） =====
+    function switchTab(tab) {
+      if (!$(`tab-${tab}`)) tab = "activities";
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".section-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+      localStorage.setItem("cabin_tab", tab);
+    }
+    document.querySelectorAll(".tab-btn").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    switchTab(localStorage.getItem("cabin_tab") || "activities");
+
+    // ===== 添加 / 编辑弹窗 =====
+    function fieldHtml(f, v) {
+      const ph = f.placeholder ? `placeholder="${esc(f.placeholder)}"` : "";
+      let input;
+      switch (f.type) {
+        case "textarea":
+          input = `<textarea name="${f.key}" rows="2" ${ph}>${esc(v ?? "")}</textarea>`;
+          break;
+        case "number":
+          input = `<input type="number" name="${f.key}" step="0.01" min="0" inputmode="decimal" value="${v ? esc(v) : ""}" ${ph} />`;
+          break;
+        case "select":
+          input = `<select name="${f.key}">${f.options.map(([val, lab]) =>
+            `<option value="${esc(val)}" ${String(v) === String(val) ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select>`;
+          break;
+        case "member": {
+          const opts = (f.required ? [] : [["", "待认领"]]).concat(MEMBERS.map((n) => [n, n]));
+          input = `<div class="pick-row">${opts.map(([val, lab]) => `
+            <label class="pick"><input type="radio" name="${f.key}" value="${esc(val)}" ${(v || "") === val ? "checked" : ""} />
+            <span>${avatar(val)}${esc(lab)}</span></label>`).join("")}</div>`;
+          break;
+        }
+        case "members": {
+          const sel = Array.isArray(v) ? v : [];
+          input = `<div class="pick-row">${MEMBERS.map((n) => `
+            <label class="pick"><input type="checkbox" name="${f.key}" value="${n}" ${sel.includes(n) ? "checked" : ""} />
+            <span>${avatar(n)}${n}</span></label>`).join("")}
+            <button type="button" class="link-btn" data-toggle-all="${f.key}">全选 / 清空</button></div>`;
+          break;
+        }
+        default:
+          input = `<input type="text" name="${f.key}" value="${esc(v ?? "")}" ${ph} />`;
+      }
+      return `<div class="field"><label class="field-label">${esc(f.label)}${f.required ? ' <span class="req">*</span>' : ""}</label>${input}</div>`;
+    }
+
+    // type: 数据类别；id: 有则为编辑；prefill: 新增时的预填值；afterCreate: 新增成功后的回调
+    function openModal(type, id = null, prefill = {}, afterCreate = null) {
+      if (!requireIdentity()) return;
+      const schema = SCHEMAS[type];
+      const item = id ? state[type][id] : null;
+      if (id && !item) { showToast("这条已经被删除了"); return; }
+      const defaults = {};
+      schema.fields.forEach((f) => { defaults[f.key] = typeof f.def === "function" ? f.def() : f.def; });
+      const values = item ? item : { ...defaults, ...prefill };
+      modalCtx = { type, id, afterCreate };
+      $("modalTitle").textContent = (id ? "编辑" : "添加") + schema.label;
+      $("modalBody").innerHTML = schema.fields.map((f) => fieldHtml(f, values[f.key])).join("");
+      $("modalMask").classList.add("open");
+      document.body.classList.add("locked");
+      if (!id) setTimeout(() => $("modalBody").querySelector('input[type="text"]')?.focus(), 60);
+    }
+    function closeModal() {
+      $("modalMask").classList.remove("open");
+      document.body.classList.remove("locked");
+      modalCtx = null;
+    }
+
+    $("modalClose").addEventListener("click", closeModal);
+    $("modalMask").addEventListener("click", (e) => { if (e.target === $("modalMask")) closeModal(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modalCtx) closeModal(); });
+    $("modalBody").addEventListener("click", (e) => {
+      const key = e.target.closest("[data-toggle-all]")?.dataset.toggleAll;
+      if (!key) return;
+      const boxes = [...$("modalBody").querySelectorAll(`input[name="${key}"]`)];
+      const allOn = boxes.every((b) => b.checked);
+      boxes.forEach((b) => { b.checked = !allOn; });
+    });
+
+    $("modalForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!modalCtx) return;
+      const { type, id, afterCreate } = modalCtx;
+      const schema = SCHEMAS[type];
+      const fd = new FormData(e.target);
+      const vals = {};
+      for (const f of schema.fields) {
+        if (f.type === "members") vals[f.key] = fd.getAll(f.key);
+        else if (f.type === "number") vals[f.key] = Math.round((parseFloat(fd.get(f.key)) || 0) * 100) / 100;
+        else vals[f.key] = String(fd.get(f.key) ?? "").trim();
+        const empty = f.type === "members" ? vals[f.key].length === 0 : !vals[f.key];
+        if (f.required && empty) { showToast(`请填写「${f.label}」`); return; }
+      }
+      if (id) {
+        if (!state[type][id]) { showToast("这条已经被删除了"); closeModal(); return; }
+        dbPatch(`cabin/${type}/${id}`, vals);
+        showToast("已保存");
+      } else {
+        const newId = uid();
+        dbSet(`cabin/${type}/${newId}`, { id: newId, createdAt: Date.now(), by: myName, ...(schema.extra || {}), ...vals });
+        if (afterCreate) afterCreate(newId);
+        showToast("已添加");
+      }
+      closeModal();
+    });
+
+    document.querySelectorAll("[data-add]").forEach((btn) =>
+      btn.addEventListener("click", () => openModal(btn.dataset.add))
+    );
+
+    // ===== 渲染：活动 =====
     function renderActivities() {
-      const list = Object.values(state.activities).sort((a, b) => Object.keys(b.votes || {}).length - Object.keys(a.votes || {}).length);
+      const list = Object.values(state.activities).sort(byNewest);
       const wrap = $("activityList");
       wrap.innerHTML = "";
       if (!list.length) {
         wrap.innerHTML = `<div class="empty-hint" style="text-align:center;">还没有活动点子，快来写第一个！</div>`;
         return;
       }
-      list.forEach((item) => {
-        const votes = item.votes || {};
-        const count = Object.keys(votes).length;
-        const voted = myName && votes[myName];
+      list.forEach((a) => {
         const card = document.createElement("div");
         card.className = "item-card";
         card.innerHTML = `
           <div class="item-top">
-            <div class="item-title">${esc(item.title)}</div>
-            ${item.by ? `<span class="tag">${esc(item.by)}</span>` : ""}
+            <div class="item-title">${esc(a.title)}</div>
+            ${a.by ? `<span class="tag">${avatar(a.by)}${esc(a.by)}</span>` : ""}
           </div>
-          ${item.note ? `<div class="item-note">${esc(item.note)}</div>` : ""}
+          ${a.note ? `<div class="item-note">${esc(a.note)}</div>` : ""}
           <div class="actions-row">
-            <button class="chip-btn ${voted ? "active" : ""}" data-vote>🔥 想玩 ${count || ""}</button>
-            <button class="chip-btn" data-shop>+ 道具加采购</button>
+            ${a.note ? `<button class="chip-btn" data-shop>+ 道具加采购</button>` : ""}
+            <span class="spacer"></span>
+            <button class="chip-btn" data-edit>编辑</button>
             <button class="del-btn" data-del>删除</button>
-          </div>
-        `;
-        card.querySelector("[data-vote]").onclick = () => {
-          const voter = myName || "匿名小伙伴";
-          const next = !votes[voter];
-          update(ref(db, `cabin/activities/${item.id}/votes`), { [voter]: next ? true : null });
-        };
-        card.querySelector("[data-shop]").onclick = () => quickAddToShopping(item.note || `${item.title} 道具`, "道具/日用");
-        card.querySelector("[data-del]").onclick = () => remove(ref(db, `cabin/activities/${item.id}`));
+          </div>`;
+        bind(card, {
+          shop: () => quickAddToShopping(a.note, "道具/日用"),
+          edit: () => openModal("activities", a.id),
+          del: () => confirmDel("activities", a.id, a.title)
+        });
         wrap.appendChild(card);
       });
     }
 
-    // 渲染菜单
+    // ===== 渲染：菜单 =====
+    const dishShopName = (d) => (d.note ? `${d.name}（${d.note}）` : `${d.name} 食材`);
+    const mealIdx = (m) => { const i = MEALS.indexOf(m); return i === -1 ? 99 : i; };
+
     function renderMenu() {
       const dishes = Object.values(state.dishes);
-      const tbd = dishes.filter((d) => d.day === "tbd");
+      const tbd = dishes.filter((d) => !DAYS_META.some((x) => x.id === d.day)).sort(byNewest);
       $("tbdDishesWrap").style.display = tbd.length ? "block" : "none";
       const tbdList = $("tbdDishesList");
       tbdList.innerHTML = "";
@@ -1238,29 +1044,35 @@
           </div>
           ${d.note ? `<div class="item-note">${esc(d.note)}</div>` : ""}
           <div class="actions-row">
-            ${d.chef ? `<span class="tag green">主厨：${esc(d.chef)}</span>` : ""}
-            <button class="chip-btn" data-shop>+ 加到采购</button>
+            ${d.chef ? ownerTag(d.chef) : `<button class="chip-btn claim" data-claim>🙋 我来掌勺</button>`}
+            <button class="chip-btn" data-shop>+ 采购</button>
+            <span class="spacer"></span>
+            <button class="chip-btn" data-edit>编辑</button>
             <button class="del-btn" data-del>删除</button>
-          </div>
-        `;
-        card.querySelector("[data-shop]").onclick = () => quickAddToShopping(d.note ? `${d.name} (${d.note})` : `${d.name} 食材`, "食材");
-        card.querySelector("[data-del]").onclick = () => remove(ref(db, `cabin/dishes/${d.id}`));
+          </div>`;
+        bind(card, {
+          claim: () => claim("dishes", d.id, "chef"),
+          shop: () => quickAddToShopping(dishShopName(d), "食材"),
+          edit: () => openModal("dishes", d.id),
+          del: () => confirmDel("dishes", d.id, d.name)
+        });
         tbdList.appendChild(card);
       });
 
       const grid = $("daysGrid");
       grid.innerHTML = "";
       DAYS_META.forEach((day) => {
-        const dayDishes = dishes.filter((d) => d.day === day.id);
+        const dayDishes = dishes
+          .filter((d) => d.day === day.id)
+          .sort((a, b) => mealIdx(a.meal) - mealIdx(b.meal) || (a.createdAt || 0) - (b.createdAt || 0));
         const card = document.createElement("div");
         card.className = "day-card";
         card.innerHTML = `
           <div class="day-head">
-            <div class="day-num">${day.num}</div>
-            <div class="day-sub">${day.sub}</div>
+            <div class="day-num">${day.id}</div>
+            <div class="day-sub">12月 · ${day.week}<br>${day.name}</div>
           </div>
-          <div class="day-body"></div>
-        `;
+          <div class="day-body"></div>`;
         const body = card.querySelector(".day-body");
         if (!dayDishes.length) {
           body.innerHTML = `<div class="empty-hint">还没安排菜</div>`;
@@ -1273,14 +1085,20 @@
                 <span class="dish-mini-name">${esc(d.name)}</span>
                 <span class="tag">${esc(d.meal)}</span>
               </div>
-              <div class="dish-mini-sub">${d.chef ? `主厨：${esc(d.chef)}` : ""}${d.chef && d.note ? " · " : ""}${esc(d.note || "")}</div>
+              <div class="dish-mini-sub">${d.chef ? `主厨：${esc(d.chef)}` : `<span style="color:#b45309">主厨待认领</span>`}${d.note ? " · " + esc(d.note) : ""}</div>
               <div class="dish-mini-ops">
-                <button class="link-btn" data-shop>+ 加到采购</button>
-                <button class="link-btn" style="color:#a3a8a5;margin-left:auto;" data-del>删除</button>
-              </div>
-            `;
-            row.querySelector("[data-shop]").onclick = () => quickAddToShopping(d.note ? `${d.name} (${d.note})` : `${d.name} 食材`, "食材");
-            row.querySelector("[data-del]").onclick = () => remove(ref(db, `cabin/dishes/${d.id}`));
+                ${d.chef ? "" : `<button class="link-btn claim" data-claim>🙋 我来</button>`}
+                <button class="link-btn" data-shop>+ 采购</button>
+                <span class="spacer"></span>
+                <button class="link-btn" data-edit>编辑</button>
+                <button class="link-btn muted" data-del>删除</button>
+              </div>`;
+            bind(row, {
+              claim: () => claim("dishes", d.id, "chef"),
+              shop: () => quickAddToShopping(dishShopName(d), "食材"),
+              edit: () => openModal("dishes", d.id),
+              del: () => confirmDel("dishes", d.id, d.name)
+            });
             body.appendChild(row);
           });
         }
@@ -1288,9 +1106,9 @@
       });
     }
 
-    // 渲染酒水
+    // ===== 渲染：酒水 =====
     function renderDrinks() {
-      const list = Object.values(state.drinks);
+      const list = Object.values(state.drinks).sort(byNewest);
       const wrap = $("drinkList");
       wrap.innerHTML = "";
       if (!list.length) {
@@ -1298,98 +1116,155 @@
         return;
       }
       list.forEach((item) => {
-        const votes = item.votes || {};
-        const count = Object.keys(votes).length;
-        const voted = myName && votes[myName];
         const card = document.createElement("div");
         card.className = "item-card";
         card.innerHTML = `
           <div class="item-top">
             <div class="item-title">${esc(item.name)}</div>
-            ${item.owner ? `<span class="tag green">${esc(item.owner)}</span>` : ""}
+            ${item.owner ? ownerTag(item.owner) : ""}
           </div>
           ${item.note ? `<div class="item-note">${esc(item.note)}</div>` : ""}
           <div class="actions-row">
-            <button class="chip-btn ${voted ? "active" : ""}" data-vote>🥂 想喝 ${count || ""}</button>
+            ${item.owner ? "" : `<button class="chip-btn claim" data-claim>🙋 我来负责</button>`}
             <button class="chip-btn ${item.ready ? "ready" : ""}" data-ready>${item.ready ? "✓ 已备好" : "未准备"}</button>
-            <button class="chip-btn" data-shop>+ 加采购</button>
+            <button class="chip-btn" data-shop>+ 采购</button>
+            <span class="spacer"></span>
+            <button class="chip-btn" data-edit>编辑</button>
             <button class="del-btn" data-del>删除</button>
-          </div>
-        `;
-        card.querySelector("[data-vote]").onclick = () => {
-          const voter = myName || "匿名小伙伴";
-          update(ref(db, `cabin/drinks/${item.id}/votes`), { [voter]: !votes[voter] ? true : null });
-        };
-        card.querySelector("[data-ready]").onclick = () => update(ref(db, `cabin/drinks/${item.id}`), { ready: !item.ready });
-        card.querySelector("[data-shop]").onclick = () => quickAddToShopping(item.note ? `${item.name} (${item.note})` : item.name, "酒水");
-        card.querySelector("[data-del]").onclick = () => remove(ref(db, `cabin/drinks/${item.id}`));
+          </div>`;
+        bind(card, {
+          claim: () => claim("drinks", item.id, "owner"),
+          ready: () => dbPatch(`cabin/drinks/${item.id}`, { ready: !item.ready }),
+          shop: () => quickAddToShopping(item.note ? `${item.name}（${item.note}）` : item.name, "酒水"),
+          edit: () => openModal("drinks", item.id),
+          del: () => confirmDel("drinks", item.id, item.name)
+        });
         wrap.appendChild(card);
       });
     }
 
-    // 渲染采购
+    // ===== 渲染：采购 =====
+    document.querySelectorAll("[data-shop-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-shop-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+        shopFilter = btn.dataset.shopFilter;
+        renderShopping();
+      });
+    });
+
+    $("copyShopBtn").addEventListener("click", () => {
+      const todo = Object.values(state.shopping).filter((i) => !i.bought);
+      if (!todo.length) { showToast("没有待买的东西了 🎉"); return; }
+      const lines = [];
+      [...CATS, "其他"].forEach((cat) => {
+        const items = todo.filter((i) => (CATS.includes(i.cat) ? i.cat : "其他") === cat);
+        if (!items.length) return;
+        lines.push(`【${cat}】`);
+        items.forEach((i) => lines.push(`- ${i.name}${i.owner ? `（${i.owner}）` : "（待认领）"}`));
+      });
+      copyText(`🛒 小木屋待买清单\n${lines.join("\n")}`, "已复制待买清单");
+    });
+
     function renderShopping() {
       const all = Object.values(state.shopping);
       const boughtCount = all.filter((i) => i.bought).length;
       const total = all.reduce((s, i) => s + (Number(i.price) || 0), 0);
-      const headcount = Math.max(Object.keys(state.members).length, MAX_MEMBERS);
       $("shopProgress").textContent = `${boughtCount}/${all.length}`;
-      $("shopTotal").textContent = `$${total.toFixed(0)}`;
-      $("shopPerLabel").textContent = `人均 (${headcount}人)`;
-      $("shopPer").textContent = `$${(total / headcount).toFixed(1)}`;
+      $("shopTotal").textContent = money(total, 0);
+      $("shopPerLabel").textContent = `人均 (${MEMBERS.length}人)`;
+      $("shopPer").textContent = money(total / MEMBERS.length, 1);
 
-      const filtered = all.filter((i) => shopFilter === "all" || (shopFilter === "done" ? i.bought : !i.bought));
+      const filtered = all.filter((i) => {
+        if (shopFilter === "todo") return !i.bought;
+        if (shopFilter === "unclaimed") return !i.owner && !i.bought;
+        if (shopFilter === "mine") return i.owner === myName;
+        return true;
+      });
       const wrap = $("shopList");
       wrap.innerHTML = "";
       if (!filtered.length) {
         wrap.innerHTML = `<div class="empty-hint" style="text-align:center;">暂无采购项</div>`;
         return;
       }
-      filtered.forEach((item) => {
-        const row = document.createElement("div");
-        row.className = "shop-row" + (item.bought ? " bought" : "");
-        row.innerHTML = `
-          <input type="checkbox" class="shop-check" ${item.bought ? "checked" : ""} />
-          <div class="shop-info">
-            <div class="shop-name">${esc(item.name)}</div>
-            <div class="shop-sub">${esc(item.cat || "其他")}${item.owner ? ` · ${esc(item.owner)}` : ""}</div>
-          </div>
-          ${item.price ? `<div class="shop-price">$${Number(item.price).toFixed(1)}</div>` : ""}
-          <button class="del-btn" style="margin-left:4px;">删</button>
-        `;
-        row.querySelector(".shop-check").onchange = (e) => update(ref(db, `cabin/shopping/${item.id}`), { bought: e.target.checked });
-        row.querySelector(".del-btn").onclick = () => remove(ref(db, `cabin/shopping/${item.id}`));
-        wrap.appendChild(row);
+
+      [...CATS, "其他"].forEach((cat) => {
+        const items = filtered
+          .filter((i) => (CATS.includes(i.cat) ? i.cat : "其他") === cat)
+          .sort((a, b) => Number(!!a.bought) - Number(!!b.bought) || (a.createdAt || 0) - (b.createdAt || 0));
+        if (!items.length) return;
+        const head = document.createElement("div");
+        head.className = "group-head";
+        head.innerHTML = `${esc(cat)} <span>${items.filter((i) => i.bought).length}/${items.length}</span>`;
+        wrap.appendChild(head);
+        const list = document.createElement("div");
+        list.className = "item-list";
+        items.forEach((item) => {
+          const row = document.createElement("div");
+          row.className = "shop-row" + (item.bought ? " bought" : "");
+          row.innerHTML = `
+            <input type="checkbox" class="shop-check" ${item.bought ? "checked" : ""} />
+            <div class="shop-info">
+              <div class="shop-name">${esc(item.name)}</div>
+              <div class="shop-sub">${item.owner ? `${avatar(item.owner)}${esc(item.owner)}` : `<span style="color:#b45309">待认领</span>`}</div>
+              <div class="shop-ops">
+                ${item.owner ? "" : `<button class="link-btn claim" data-claim>🙋 我来买</button>`}
+                ${item.bought ? (item.expenseId && state.expenses[item.expenseId]
+                  ? `<span class="link-btn" style="cursor:default">✓ 已记账</span>`
+                  : `<button class="link-btn" data-exp>💰 记一笔账</button>`) : ""}
+                <button class="link-btn" data-edit>编辑</button>
+                <button class="link-btn muted" data-del>删除</button>
+              </div>
+            </div>
+            ${item.price ? `<div class="shop-price">${money(item.price, 1)}</div>` : ""}`;
+          row.querySelector(".shop-check").addEventListener("change", (e) =>
+            dbPatch(`cabin/shopping/${item.id}`, { bought: e.target.checked })
+          );
+          bind(row, {
+            claim: () => claim("shopping", item.id, "owner"),
+            exp: () => openModal("expenses", null,
+              { title: item.name, amount: item.price || "", payer: item.owner || myName },
+              (expenseId) => dbPatch(`cabin/shopping/${item.id}`, { expenseId })),
+            edit: () => openModal("shopping", item.id),
+            del: () => confirmDel("shopping", item.id, item.name)
+          });
+          list.appendChild(row);
+        });
+        wrap.appendChild(list);
       });
     }
 
-    // 渲染分账与最少转账算法
-    function renderSplit() {
-      const list = Object.values(state.expenses);
-      const total = list.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      const headcount = Math.max(Object.keys(state.members).length, MAX_MEMBERS);
-      $("splitTotal").textContent = `$${total.toFixed(2)}`;
-      $("splitPerLabel").textContent = `人均 (${headcount}人)`;
-      $("splitPer").textContent = `$${(total / headcount).toFixed(2)}`;
+    // ===== 渲染：分账 =====
+    let lastSettleText = "";
+    $("copySettleBtn").addEventListener("click", () => copyText(lastSettleText, "已复制结清方案"));
 
-      // 计算净余额
-      const balances = {};
+    function renderSplit() {
+      const list = Object.values(state.expenses).sort(byNewest);
+      const total = list.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      $("splitTotal").textContent = money(total);
+      $("splitPerLabel").textContent = `人均 (${MEMBERS.length}人)`;
+      $("splitPer").textContent = money(total / MEMBERS.length);
+
+      // 每人实付 / 应摊
+      const people = [...MEMBERS];
+      const paid = {}, owed = {};
+      const addPerson = (n) => { if (n && !people.includes(n)) people.push(n); };
       list.forEach((e) => {
         const amt = Number(e.amount) || 0;
         const parts = Array.isArray(e.participants) && e.participants.length ? e.participants : [e.payer];
-        balances[e.payer] = (balances[e.payer] || 0) + amt;
-        const share = amt / parts.length;
-        parts.forEach((p) => { balances[p] = (balances[p] || 0) - share; });
+        addPerson(e.payer);
+        paid[e.payer] = (paid[e.payer] || 0) + amt;
+        parts.forEach((p) => { addPerson(p); owed[p] = (owed[p] || 0) + amt / parts.length; });
       });
 
+      // 最少转账（贪心）
       const debtors = [], creditors = [];
-      Object.entries(balances).forEach(([name, bal]) => {
+      people.forEach((name) => {
+        const bal = (paid[name] || 0) - (owed[name] || 0);
         if (bal < -0.01) debtors.push({ name, amt: -bal });
         else if (bal > 0.01) creditors.push({ name, amt: bal });
       });
       debtors.sort((a, b) => b.amt - a.amt);
       creditors.sort((a, b) => b.amt - a.amt);
-
       const transfers = [];
       let i = 0, j = 0;
       while (i < debtors.length && j < creditors.length) {
@@ -1404,11 +1279,29 @@
       $("settleCard").style.display = transfers.length ? "block" : "none";
       $("settleList").innerHTML = transfers.map((t) => `
         <div class="settle-line">
-          <span><strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong></span>
-          <strong>$${t.amt.toFixed(2)}</strong>
-        </div>
-      `).join("");
+          <span>${avatar(t.from)} <strong>${esc(t.from)}</strong> → ${avatar(t.to)} <strong>${esc(t.to)}</strong></span>
+          <strong>${money(t.amt)}</strong>
+        </div>`).join("");
+      lastSettleText = `🎄 小木屋分账（总计 ${money(total)}）\n` +
+        transfers.map((t) => `${t.from} → ${t.to}  ${money(t.amt)}`).join("\n");
 
+      // 每人明细
+      $("personWrap").style.display = list.length ? "block" : "none";
+      $("personTable").innerHTML = `
+        <div class="person-row head"><span>成员</span><span>实付</span><span>应摊</span><span>差额</span></div>` +
+        people.map((n) => {
+          const bal = (paid[n] || 0) - (owed[n] || 0);
+          const cls = bal > 0.01 ? "pos" : bal < -0.01 ? "neg" : "";
+          return `
+            <div class="person-row">
+              <span class="person-name">${avatar(n)}${esc(n)}</span>
+              <span>${money(paid[n])}</span>
+              <span>${money(owed[n])}</span>
+              <span class="${cls}">${bal > 0.01 ? "+" : ""}${money(bal).replace("$-", "-$")}</span>
+            </div>`;
+        }).join("");
+
+      // 账目列表
       const wrap = $("expenseList");
       wrap.innerHTML = "";
       if (!list.length) {
@@ -1416,27 +1309,34 @@
         return;
       }
       list.forEach((e) => {
+        const parts = e.participants || [];
+        const isAll = MEMBERS.every((m) => parts.includes(m)) && parts.length === MEMBERS.length;
         const card = document.createElement("div");
         card.className = "item-card";
         card.innerHTML = `
           <div class="item-top">
             <div class="item-title">${esc(e.title)}</div>
-            <div style="font-weight:700;color:var(--red);">$${Number(e.amount).toFixed(2)}</div>
+            <div style="font-weight:700;color:var(--red);white-space:nowrap;">${money(e.amount)}</div>
           </div>
           <div class="item-meta">
-            <span class="tag green">${esc(e.payer)} 付款</span>
-            <span>分摊：${esc((e.participants || []).join("、"))}</span>
-            <button class="del-btn">删除</button>
+            <span class="tag green">${avatar(e.payer)}${esc(e.payer)} 付款</span>
+            <span>分摊：${isAll ? "全员" : esc(parts.join("、"))}（每人 ${money((Number(e.amount) || 0) / (parts.length || 1))}）</span>
           </div>
-        `;
-        card.querySelector(".del-btn").onclick = () => remove(ref(db, `cabin/expenses/${e.id}`));
+          <div class="actions-row">
+            <span class="spacer"></span>
+            <button class="chip-btn" data-edit>编辑</button>
+            <button class="del-btn" data-del>删除</button>
+          </div>`;
+        bind(card, {
+          edit: () => openModal("expenses", e.id),
+          del: () => confirmDel("expenses", e.id, `${e.title} ${money(e.amount)}`)
+        });
         wrap.appendChild(card);
       });
     }
 
     function renderAll() {
       syncIdentityUI();
-      renderMembers();
       renderActivities();
       renderMenu();
       renderDrinks();
@@ -1444,7 +1344,9 @@
       renderSplit();
     }
 
+    // ===== 启动 =====
     syncIdentityUI();
+    if (!myName) openGate();
   </script>
 </body>
 </html>
