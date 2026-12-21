@@ -579,7 +579,7 @@
     <section class="section-panel" id="tab-shopping">
       <div class="section-head">
         <h2>采购</h2>
-        <p>食材、酒水、日用品统一汇总，认领后买完直接打钩。</p>
+        <p>食材、酒水、日用品统一汇总，大家一起买，买完直接打钩。</p>
       </div>
       <div class="stats-bar">
         <div class="stat-box">
@@ -599,8 +599,7 @@
       <div class="filter-pills">
         <button class="chip-btn active" data-shop-filter="all" type="button">全部</button>
         <button class="chip-btn" data-shop-filter="todo" type="button">待买</button>
-        <button class="chip-btn" data-shop-filter="unclaimed" type="button">待认领</button>
-        <button class="chip-btn" data-shop-filter="mine" type="button">我负责的</button>
+        <button class="chip-btn" data-shop-filter="done" type="button">已买</button>
         <span class="spacer"></span>
         <button class="link-btn" id="copyShopBtn" type="button">📋 复制待买</button>
       </div>
@@ -710,8 +709,7 @@
         fields: [
           { key: "name", label: "物品名称", type: "text", required: true, placeholder: "比如：红酒 3 瓶" },
           { key: "cat", label: "分类", type: "select", options: CATS.map((c) => [c, c]), def: "食材" },
-          { key: "price", label: "预估金额（选填）", type: "number", placeholder: "0" },
-          { key: "owner", label: "谁去买", type: "member", def: "" }
+          { key: "price", label: "预估金额（选填）", type: "number", placeholder: "0" }
         ]
       },
       expenses: {
@@ -796,7 +794,7 @@
       const exists = Object.values(state.shopping).some((s) => s.name === name && !s.bought);
       if (exists && !confirm(`采购清单里已经有「${name}」了，还要再加一条吗？`)) return;
       const id = uid();
-      dbSet(`cabin/shopping/${id}`, { id, createdAt: Date.now(), by: myName, name, cat, price: 0, owner: "", bought: false });
+      dbSet(`cabin/shopping/${id}`, { id, createdAt: Date.now(), by: myName, name, cat, price: 0, bought: false });
       showToast(`已加入采购：${name}`);
     }
 
@@ -1160,7 +1158,7 @@
         const items = todo.filter((i) => (CATS.includes(i.cat) ? i.cat : "其他") === cat);
         if (!items.length) return;
         lines.push(`【${cat}】`);
-        items.forEach((i) => lines.push(`- ${i.name}${i.owner ? `（${i.owner}）` : "（待认领）"}`));
+        items.forEach((i) => lines.push(`- ${i.name}`));
       });
       copyText(`🛒 小木屋待买清单\n${lines.join("\n")}`, "已复制待买清单");
     });
@@ -1176,8 +1174,7 @@
 
       const filtered = all.filter((i) => {
         if (shopFilter === "todo") return !i.bought;
-        if (shopFilter === "unclaimed") return !i.owner && !i.bought;
-        if (shopFilter === "mine") return i.owner === myName;
+        if (shopFilter === "done") return !!i.bought;
         return true;
       });
       const wrap = $("shopList");
@@ -1205,9 +1202,7 @@
             <input type="checkbox" class="shop-check" ${item.bought ? "checked" : ""} />
             <div class="shop-info">
               <div class="shop-name">${esc(item.name)}</div>
-              <div class="shop-sub">${item.owner ? `${avatar(item.owner)}${esc(item.owner)}` : `<span style="color:#b45309">待认领</span>`}</div>
               <div class="shop-ops">
-                ${item.owner ? "" : `<button class="link-btn claim" data-claim>🙋 我来买</button>`}
                 ${item.bought ? (item.expenseId && state.expenses[item.expenseId]
                   ? `<span class="link-btn" style="cursor:default">✓ 已记账</span>`
                   : `<button class="link-btn" data-exp>💰 记一笔账</button>`) : ""}
@@ -1220,9 +1215,8 @@
             dbPatch(`cabin/shopping/${item.id}`, { bought: e.target.checked })
           );
           bind(row, {
-            claim: () => claim("shopping", item.id, "owner"),
             exp: () => openModal("expenses", null,
-              { title: item.name, amount: item.price || "", payer: item.owner || myName },
+              { title: item.name, amount: item.price || "", payer: myName },
               (expenseId) => dbPatch(`cabin/shopping/${item.id}`, { expenseId })),
             edit: () => openModal("shopping", item.id),
             del: () => confirmDel("shopping", item.id, item.name)
